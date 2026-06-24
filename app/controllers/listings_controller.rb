@@ -1,6 +1,7 @@
 class ListingsController < ApplicationController
     before_action :authenticate_user!, only: [:create, :update, :destroy]
 
+    #TODO: Add caching mAYBE
     def index
         listings = RvListing.all
         return render json: { listings: listings }

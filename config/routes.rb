@@ -2,6 +2,7 @@ Rails.application.routes.draw do
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html  
   resources :listings, only: [:index, :show, :create, :update, :destroy] do
     resources :bookings, only: [:create]
+    resources :messages, only: [:create]
   end
 
   resources :bookings , only: [:index] do
@@ -10,6 +11,8 @@ Rails.application.routes.draw do
       patch "reject"
     end
   end
+
+  resources :messages , only: [:index]
 
   # Authentication routes
   post 'auth/register', to: 'auth#register'
