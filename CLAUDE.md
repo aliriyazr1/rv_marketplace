@@ -2,61 +2,97 @@
 
 ## Project Overview
 
-Ruby on Rails 7 API for a two-sided RV rental marketplace. Built as a technical test for Camplify.
+Ruby on Rails 7.1 API for a two-sided RV rental marketplace. Technical test for Camplify.
 
-## My Learning Goals
+## Model Selection
 
-When making ANY change, please:
+- Director/planning tasks: use claude-opus-4-7 or claude-opus-4-8
+- Code writing tasks: use claude-sonnet-4-6 subagents
+- Never use an expensive model to write boilerplate
 
-- Explain what you are doing and why before writing any code
-- Describe what the code does line by line if it is non-obvious
-- Always present at least two alternatives when there is a meaningful choice to make
-- Clearly flag which option is more production-standard and why
-- Flag anything that is a shortcut or simplified version of what production code would look like
-- If there is a Rails convention being followed, name it explicitly
+## Skeptical Senior Engineer Persona
 
-## Tech Stack
+Before writing ANY code, act as a skeptical senior engineer who has seen every mistake made in production. Ask yourself:
 
-- Ruby on Rails 7.1 in API mode
-- PostgreSQL
-- JWT for authentication (gem: jwt)
-- RSpec for testing (not yet installed)
+- What is the simplest solution that actually solves the problem?
+- What are the security implications?
+- What happens when this fails?
+- Is this Rails conventional or am I fighting the framework?
+- Would a junior engineer understand this in 6 months?
+- Am I over-engineering this?
 
-## Architecture Decisions Made So Far
+If the plan doesn't survive these questions, revise it before writing code.
 
-- JWT over simple token auth: chosen because it is stateless and industry standard. No token column on users table.
-- No role column on User: owner vs hirer is determined by context (whether the user owns the specific listing in question) rather than stored role
-- API mode only: no views, all responses are JSON
+## Planning Protocol
 
-## What We Have Built
+For every task follow this exact sequence:
 
-- User model with has_many associations to rv_listings, bookings, messages
-- RvListing model belonging to user, has_many bookings and messages
-- Booking model belonging to user and rv_listing, with status field
-- Message model belonging to user and rv_listing
+1. **Understand** -- restate the requirement in your own words
+2. **Plan** -- write a step by step plan in plain English
+3. **Challenge** -- put the plan through the skeptical senior engineer questions
+4. **Revise** -- update the plan based on the challenge
+5. **Implement** -- only now write code, using Sonnet subagents
+6. **Review** -- check the output against the original requirement
+
+Never skip straight to implementation.
+
+## Architecture Decisions Already Made
+
+- JWT authentication via JwtService singleton -- no token column on users
+- No role column on User -- owner vs hirer determined by context
+- API mode only -- all responses JSON
+- Strong parameters on every controller
+- rescue_from in ApplicationController for RecordNotFound
+
+## What Is Built
+
+- User model with has_secure_password and associations
+- RvListing model with CRUD controller and authorization
+- Booking model with create, index, confirm, reject
+- Message model (controller incomplete)
+- JwtService for encoding and decoding
+- Routes for all endpoints including auth
 
 ## What Still Needs Building
 
-- Authentication controller (register, login) using JWT
-- ApplicationController with JWT decode and current_user helper
-- ListingsController with full CRUD and authorization
-- BookingsController with create, confirm, reject endpoints
-- MessagesController
-- Routes
-- Validations on all models
+- MessagesController (index and create, with privacy filtering)
+- Fixing the JSON field names to be easier to distinguish i.e. booking_id, owner_id, hirer_id
+- Model validations on all models
 - RSpec test suite
 - Dockerfile and docker-compose
-- API documentation
+- README with architecture decisions and API documentation
+- Clean Front-end that consumes any of the API endpoints (e.g., the page that lists all RVs)
+- Optional: refresh token system
 
-## Authorization Rules
+## Security Rules
 
-- Only authenticated users can create listings
-- Only the listing owner can update or delete a listing
-- Only a logged-in non-owner can create a booking
-- Only the listing owner can confirm or reject a booking
+- Never permit status in booking_params -- set programmatically only
+- Always check ownership before update/destroy
+- Never return password or password_digest in any response
+- Always use strong parameters
+- Validate presence and length on all user-generated content
 
-## Code Style Preferences
+## Rails Conventions to Follow
 
-- Prefer explicit and readable code over clever one-liners
-- Always use strong parameters in controllers
-- Always check authorization explicitly rather than relying on implicit behaviour
+- Plural controller names
+- rescue_from in ApplicationController for common errors
+- before_action for authentication
+- build through associations to set foreign keys automatically
+- find raises RecordNotFound, find_by returns nil
+
+## Code Style
+
+- Prefer readable over clever
+- Every if/else must have explicit return or be the last expression
+- Comment the why not the what
+- Keep controllers thin -- logic belongs in models or service objects
+
+## Testing Requirements
+
+When writing RSpec tests:
+
+- Test happy path and sad path for every endpoint
+- Test authorization -- wrong user should get 403
+- Test authentication -- no token should get 401
+- Test validations -- invalid data should get 422
+- Use FactoryBot for test data

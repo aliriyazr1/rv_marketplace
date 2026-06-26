@@ -72,6 +72,3 @@ class BookingsController < ApplicationController
         params.permit(:start_date, :end_date)
     end
 end
-
-# Bob's token: eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjoyLCJleHAiOjE3ODIzODU5NTl9.Nv6TJDH4yzg1zjHxGaikJnP9QZBO-bfyf4WLD1ArO38
-# Abra's token: eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjoxLCJleHAiOjE3ODIzNjg3Mzh9.fiNDpWdOFarnYmwTpq7MpgGXmUUePPIOUidVvCdwjOw
