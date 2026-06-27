@@ -2,9 +2,9 @@ class BookingsController < ApplicationController
     before_action :authenticate_user!, only: [:index, :create, :confirm, :reject]
 
     def index
-        hirer_bookings = current_user.bookings
-        owner_bookings = Booking.joins(:rv_listing).where(rv_listings: { user_id: current_user.id })
-        return render json: { hirer_bookings: hirer_bookings, owner_bookings: owner_bookings }
+        hirer_bookings = current_user.bookings.includes(:rv_listing)
+        owner_bookings = Booking.joins(:rv_listing).where(rv_listings: { user_id: current_user.id }).includes(:rv_listing)
+        return render json: { hirer_bookings: BookingSerializer.serialize_collection(hirer_bookings), owner_bookings: BookingSerializer.serialize_collection(owner_bookings) }
     end  
 
     def create
@@ -18,7 +18,7 @@ class BookingsController < ApplicationController
         new_booking.status = 'pending'
 
         if new_booking.save
-            return render json: { booking: new_booking }, status: :created # Status code: 201
+            return render json: { booking: BookingSerializer.serialize(new_booking) }, status: :created # Status code: 201
         else
             return render json: { errors: new_booking.errors.full_messages }, status: :unprocessable_entity # Status code: 422
         end
@@ -34,7 +34,7 @@ class BookingsController < ApplicationController
 
         booking.status = 'confirmed'
         if booking.save
-            return render json: { booking: booking }, status: :ok # Status code: 200
+            return render json: { booking: BookingSerializer.serialize(booking) }, status: :ok # Status code: 200
         else
             return render json: { errors: booking.errors.full_messages }, status: :unprocessable_entity # Status code: 422
         end
@@ -50,21 +50,11 @@ class BookingsController < ApplicationController
 
         booking.status = 'rejected'
         if booking.save
-            return render json: { booking: booking }, status: :ok # Status code: 200
+            return render json: { booking: BookingSerializer.serialize(booking) }, status: :ok # Status code: 200
         else
             return render json: { errors: booking.errors.full_messages }, status: :unprocessable_entity # Status code: 422
         end
     end
-
-    # def destroy
-    #     listing = RvListing.find(params[:id])
-    #     if !(listing.user_id == current_user.id)
-    #         return render json: { error: 'Not the owner of this listing' }, status: :forbidden # Status code: 403
-    #     end
-
-    #     listing.destroy()
-    #     return render json: { message: 'Listing deleted successfully' }, status: :ok # Status code: 200
-    # end
 
     private
 
