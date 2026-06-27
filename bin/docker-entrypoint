@@ -1,8 +1,16 @@
-#!/bin/bash -e
+#!/bin/bash
+set -e
 
-# If running the rails server then create or migrate existing database
-if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
-  ./bin/rails db:prepare
-fi
+echo "Installing gems..."
+bundle install --quiet
 
-exec "${@}"
+echo "Waiting for database..."
+until bundle exec rails db:version > /dev/null 2>&1; do
+  echo "Database not ready, retrying in 2s..."
+  sleep 2
+done
+
+echo "Running migrations..."
+bundle exec rails db:migrate
+
+exec "$@"
