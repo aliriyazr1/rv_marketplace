@@ -5,7 +5,7 @@ class ListingSerializer
       title: listing.title,
       description: listing.description,
       location: listing.location,
-      price_per_day: listing.price_per_day,
+      price_per_day: listing.price_per_day.to_f,
       owner_id: listing.user_id
     }
   end

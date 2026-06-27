@@ -1,0 +1,604 @@
+openapi: "3.0.1"
+info:
+  title: RV Marketplace API
+  description: Two-sided RV rental marketplace API. Owners list RVs, hirers book them, and both parties communicate via messages.
+  version: v1
+
+servers:
+  - url: http://127.0.0.1:3000
+    description: Local development
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        user_id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+      required: [user_id, name, email]
+
+    Listing:
+      type: object
+      properties:
+        listing_id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        location:
+          type: string
+        price_per_day:
+          type: number
+          format: float
+        owner_id:
+          type: integer
+      required: [listing_id, title, description, location, price_per_day, owner_id]
+
+    Booking:
+      type: object
+      properties:
+        booking_id:
+          type: integer
+        status:
+          type: string
+          enum: [pending, confirmed, rejected]
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        hirer_id:
+          type: integer
+        owner_id:
+          type: integer
+        listing_id:
+          type: integer
+      required: [booking_id, status, start_date, end_date, hirer_id, owner_id, listing_id]
+
+    Message:
+      type: object
+      properties:
+        message_id:
+          type: integer
+        content:
+          type: string
+        sender_id:
+          type: integer
+        recipient_id:
+          type: integer
+          nullable: true
+        listing_id:
+          type: integer
+        sent_at:
+          type: string
+          format: date-time
+      required: [message_id, content, sender_id, listing_id, sent_at]
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+
+    ValidationErrors:
+      type: object
+      properties:
+        errors:
+          type: array
+          items:
+            type: string
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: Alice
+                email:
+                  type: string
+                  example: alice@test.com
+                password:
+                  type: string
+                  example: password123
+                password_confirmation:
+                  type: string
+                  example: password123
+              required: [name, email, password, password_confirmation]
+      responses:
+        "201":
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  user:
+                    $ref: "#/components/schemas/User"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrors"
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  example: alice@test.com
+                password:
+                  type: string
+                  example: password123
+              required: [email, password]
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  user:
+                    $ref: "#/components/schemas/User"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /listings:
+    get:
+      tags: [Listings]
+      summary: List all RV listings
+      description: Public endpoint — no authentication required.
+      responses:
+        "200":
+          description: All listings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  listings:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Listing"
+
+    post:
+      tags: [Listings]
+      summary: Create a new listing
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  example: Beach Campervan
+                description:
+                  type: string
+                  example: Spacious van near the beach
+                location:
+                  type: string
+                  example: Sydney
+                price_per_day:
+                  type: number
+                  example: 120
+              required: [title, description, location, price_per_day]
+      responses:
+        "201":
+          description: Listing created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  listing:
+                    $ref: "#/components/schemas/Listing"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrors"
+
+  /listings/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+
+    get:
+      tags: [Listings]
+      summary: Get a single listing
+      description: Public endpoint — no authentication required.
+      responses:
+        "200":
+          description: Listing found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  listing:
+                    $ref: "#/components/schemas/Listing"
+        "404":
+          description: Listing not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    patch:
+      tags: [Listings]
+      summary: Update a listing (owner only)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                location:
+                  type: string
+                price_per_day:
+                  type: number
+      responses:
+        "200":
+          description: Listing updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  listing:
+                    $ref: "#/components/schemas/Listing"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not the owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrors"
+
+    delete:
+      tags: [Listings]
+      summary: Delete a listing (owner only)
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Listing deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not the owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /listings/{listing_id}/bookings:
+    parameters:
+      - name: listing_id
+        in: path
+        required: true
+        schema:
+          type: integer
+
+    post:
+      tags: [Bookings]
+      summary: Create a booking for a listing (hirer only)
+      description: The listing owner cannot book their own listing.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                start_date:
+                  type: string
+                  format: date
+                  example: "2026-08-01"
+                end_date:
+                  type: string
+                  format: date
+                  example: "2026-08-07"
+              required: [start_date, end_date]
+      responses:
+        "201":
+          description: Booking created with status pending
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  booking:
+                    $ref: "#/components/schemas/Booking"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Owner cannot book own listing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrors"
+
+  /bookings:
+    get:
+      tags: [Bookings]
+      summary: List bookings for the current user
+      description: Returns bookings split into hirer_bookings (where user is the hirer) and owner_bookings (where user owns the listed RV).
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: User bookings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  hirer_bookings:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Booking"
+                  owner_bookings:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Booking"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bookings/{id}/confirm:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+
+    patch:
+      tags: [Bookings]
+      summary: Confirm a booking (listing owner only)
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Booking confirmed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  booking:
+                    $ref: "#/components/schemas/Booking"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not the listing owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bookings/{id}/reject:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+
+    patch:
+      tags: [Bookings]
+      summary: Reject a booking (listing owner only)
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Booking rejected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  booking:
+                    $ref: "#/components/schemas/Booking"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not the listing owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /listings/{listing_id}/messages:
+    parameters:
+      - name: listing_id
+        in: path
+        required: true
+        schema:
+          type: integer
+
+    post:
+      tags: [Messages]
+      summary: Send a message on a listing
+      description: |
+        Hirers send messages to the listing owner automatically (recipient is set to the owner).
+        Owners must provide a recipient_id to specify which hirer they are replying to.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content:
+                  type: string
+                  example: Is this RV available next weekend?
+                recipient_id:
+                  type: integer
+                  description: Required when sender is the listing owner. Ignored when sender is a hirer.
+              required: [content]
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    $ref: "#/components/schemas/Message"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation failed or missing recipient_id for owner
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ErrorResponse"
+                  - $ref: "#/components/schemas/ValidationErrors"
+
+    get:
+      tags: [Messages]
+      summary: View messages on a listing
+      description: |
+        The listing owner sees all messages on the listing.
+        A hirer sees only their own conversation with the owner (messages where they are the sender or recipient).
+        A user who is neither the owner nor a participant receives 403.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Messages for this listing
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Message"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not authorised to view these messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
