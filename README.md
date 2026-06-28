@@ -150,6 +150,3 @@ Listings are currently hard-deleted. In production, soft deletion (for example v
 
 Using eager loading rather than lazy loading to optimise database query performance:
 ActiveRecord associations are eager loaded using `.includes()` wherever serialisers access associated records. For example, `BookingsController` loads `.includes(:rv_listing)` on booking queries because the `BookingSerializer` derives `owner_id` from `booking.rv_listing.user_id`. Without eager loading this would produce an N+1 query which is one database query per booking to fetch its listing. With `.includes()` the associated listings are loaded in a single additional query regardless of how many bookings are returned.
-
-TODO:REMOVE NOTES:
-The foreign key always lives on the "belongs_to" side. The "has_many" side never has an extra column -- Rails just queries using the foreign key.
