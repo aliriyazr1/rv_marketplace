@@ -1,12 +1,20 @@
 Rails.application.routes.draw do
+
+  # Swagger UI at /api-docs (interactive API documentation)
   mount Rswag::Ui::Engine => '/api-docs'
   mount Rswag::Api::Engine => '/api-docs'
-  # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html  
+  
+  # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html 
+  # Listings: full CRUD at /listings
   resources :listings, only: [:index, :show, :create, :update, :destroy] do
-    resources :bookings, only: [:create]
-    resources :messages, only: [:create, :index]
+    resources :bookings, only: [:create] # Bookings create nested under listings since it requires knowing the listing
+    resources :messages, only: [:create, :index] # Messages nested because they belong to a specific listing
   end
 
+  # Bookings index and custom actions at the top level.
+  # Confirm and reject are PATCH actions on a specific booking:
+  # Member actions because they operate on one specific booking (by id),
+  # not the collection of all bookings.
   resources :bookings , only: [:index] do
     member do
       patch "confirm"
