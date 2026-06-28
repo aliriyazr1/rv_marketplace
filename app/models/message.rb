@@ -12,9 +12,10 @@ class Message < ApplicationRecord
   # Hirers see only their conversation with Owners (both when they are sender or receiver)
   # Owners see messages from all hirers
   scope :visible_to, ->(user, listing) {
-    if listing.user == user
-      where(rv_listing: listing)
-    else
+    if listing.user == user # If 'user' is the owner of the rv listing
+      where(rv_listing: listing) # Get messages WHERE rv_listing_id = listing_id (so all messages of the listing)
+    else # if this is a hirer
+      # Get messages WHERE rv_listing_id = listing_id AND (where the hirer is sender (i.e. user_id column) OR receiver (i.e. recipient_id column))
       where(rv_listing: listing).where('user_id = ? OR recipient_id = ?', user.id, user.id)
     end
   }
